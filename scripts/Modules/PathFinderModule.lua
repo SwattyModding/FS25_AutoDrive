@@ -856,18 +856,17 @@ function PathFinderModule:update(dt)
 
             local current
             local add_neighbor_fn = function(neighbor, cost)
-                if self:isDriveableAstar(neighbor) then
-                    if not self.closedset[neighbor] then
-                        if not cost then cost = self:get_cost(current, neighbor) end
-                        local tentative_g_score = self.g_score[current] + cost
-                        local openset_idx = self.openset[neighbor]
-                        if not openset_idx or tentative_g_score < self.g_score[neighbor] then
-                            self.came_from[neighbor] = current
-                            self.g_score[neighbor] = tentative_g_score
-                            self.h_score[neighbor] = self.h_score[neighbor] or self:estimate_cost(neighbor, self.nodeGoal)
-                            self.f_score[neighbor] = tentative_g_score + self.h_score[neighbor]
-                            self.openset[neighbor] = true
-                        end
+                -- closed nodes are done: skip the expensive driveability checks for them
+                if not self.closedset[neighbor] and self:isDriveableAstar(neighbor) then
+                    if not cost then cost = self:get_cost(current, neighbor) end
+                    local tentative_g_score = self.g_score[current] + cost
+                    local openset_idx = self.openset[neighbor]
+                    if not openset_idx or tentative_g_score < self.g_score[neighbor] then
+                        self.came_from[neighbor] = current
+                        self.g_score[neighbor] = tentative_g_score
+                        self.h_score[neighbor] = self.h_score[neighbor] or self:estimate_cost(neighbor, self.nodeGoal)
+                        self.f_score[neighbor] = tentative_g_score + self.h_score[neighbor]
+                        self.openset[neighbor] = true
                     end
                 end
             end
