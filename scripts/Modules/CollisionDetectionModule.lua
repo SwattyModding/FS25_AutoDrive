@@ -10,6 +10,7 @@ function ADCollisionDetectionModule:new(vehicle)
     o.reverseSectionClear.elapsedTime = 20000
     o.detectedCollision = false
     o.lastReverseCheck = false
+    o.reverseYieldVehicle = nil
     return o
 end
 
@@ -195,9 +196,14 @@ end
 
 function ADCollisionDetectionModule:detectTrafficOnUpcomingReverseSection()
     local wayPoints, currentWayPoint = self.vehicle.ad.drivePathModule:getWayPoints()
+    if not (self.vehicle.ad.stateModule:isActive() and wayPoints ~= nil and self.vehicle.ad.drivePathModule:isOnRoadNetwork()) then
+        -- not driving on the road network: nobody has to treat this vehicle as one that waits
+        self.reverseYieldVehicle = nil
+    end
     if self.vehicle.ad.stateModule:isActive() and wayPoints ~= nil and self.vehicle.ad.drivePathModule:isOnRoadNetwork() then
         if (g_updateLoopIndex % AutoDrive.PERF_FRAMES == 0) then
             self.lastReverseCheck = false
+            self.reverseYieldVehicle = nil
             local idToCheck = 1
 
             if wayPoints[currentWayPoint + idToCheck] ~= nil and wayPoints[currentWayPoint + idToCheck + 1] ~= nil then
@@ -275,7 +281,9 @@ function ADCollisionDetectionModule:detectTrafficOnUpcomingReverseSection()
                                 i = i + 1
                             end
 
-                            if onSameRoute == true then
+                            -- same rule as detectAdTrafficOnRoute: only wait for a vehicle that is not itself waiting for traffic,
+                            -- otherwise two vehicles approaching the same reverse section stop each other forever
+                            if onSameRoute == true and other.ad.collisionDetectionModule:getReverseYieldVehicle() == nil and other.ad.collisionDetectionModule:getDetectedVehicle() == nil then
 
                                 if AutoDrive.getDebugChannelIsSet(AutoDrive.DC_SENSORINFO) then
                                     AutoDrive.debugMsg(self.vehicle, "CDM: detectTrafficOnUpcomingReverseSection onSameRoute trafficVehicle = other lastReverseCheck = true other %s"
@@ -285,6 +293,7 @@ function ADCollisionDetectionModule:detectTrafficOnUpcomingReverseSection()
 
                                 --print(self.vehicle.ad.stateModule:getName() .. " - detected reverse section ahead - another vehicle on it")
                                 self.trafficVehicle = other
+                                self.reverseYieldVehicle = other
                                 self.lastReverseCheck = true
                             end
                         end
@@ -304,6 +313,10 @@ function ADCollisionDetectionModule:detectTrafficOnUpcomingReverseSection()
     end
 
     return false
+end
+
+function ADCollisionDetectionModule:getReverseYieldVehicle()
+    return self.reverseYieldVehicle
 end
 
 function ADCollisionDetectionModule:getDetectedVehicle()
